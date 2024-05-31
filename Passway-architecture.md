@@ -8,8 +8,20 @@ Status: 🚧 In progress
 
 ### Client overview
 
+#### Requirements
+
+- Must handle user authentication
+- Must maintain user data encryption key
+	- It is up to the user to manage and safeguard this key
+		- WebAuthn should make this relatively seamless and can largely automate backups and redundancy via service providers like Bitwarden, Apple, and Google
+- Must be easily integrated into consuming apps
+- Must support arbitrarily large file/data transfers
+
+#### Design
+
 - TypeScript-based SDK that gets installed into integrating client apps
-- Provides a Web Component for authentication UI
+- Provides a Web Component that implements authentication UI
+	- Future goal: Support headless authentication so consumers can implement their own authentication UI
 - Leverages [@simplewebauthn/browser](https://simplewebauthn.dev/docs/packages/browser) for WebAuthn operations
 - Clients maintain a WebSocket connection to the server for user data operations
 - User data is encrypted and decrypted on the client
@@ -19,6 +31,7 @@ Status: 🚧 In progress
 
 #### Requirements
 
+- Must not have user data encryption keys
 - Must support arbitrarily large file/data transfers
 - Must support low latency data transfer
 - Must support extremely large data storage (many terabytes)
