@@ -1,0 +1,124 @@
+Status: 🚧 In progress
+
+## High level architecture goals
+
+- All code is open source
+- All data transfer is end-to-end encrypted
+- Authentication is done via [WebAuthn](https://webauthn.io/)
+
+### Client overview
+
+- TypeScript-based SDK that gets installed into integrating client apps
+- Provides a Web Component for authentication UI
+- Leverages [@simplewebauthn/browser](https://simplewebauthn.dev/docs/packages/browser) for WebAuthn operations
+- Clients maintain a WebSocket connection to the server for user data operations
+- User data is encrypted and decrypted on the client
+- Unencrypted user data is never transmitted from the client
+
+### Server overview
+
+#### Requirements
+
+- Must support arbitrarily large file/data transfers
+- Must support low latency data transfer
+- Must support extremely large data storage (many terabytes)
+
+#### Design
+
+##### Authentication component
+
+- Node-based application for passkey registration and authentication
+	- Leverages [@simplewebauthn/server](https://simplewebauthn.dev/docs/packages/server) for WebAuthn operations
+	- Stores session data in a Redis data store that can be accessed by other back end components
+
+###### Data transfer component
+
+- Exposes a WebSocket interface for clients to connect to
+	- Should be implemented with one of the options from [this list](https://github.com/facundofarias/awesome-websockets)
+- Encrypted user data is streamed to and from the server via WebSocket connection
+- Data is stored in an object storage system (such as AWS S3) 
+- Smaller files (< 1MB) are cached in a write-through Redis layer
+
+----------------------------------
+
+### Core user flows
+
+#### Registration
+
+> [Reference implementation](https://webauthn.io/)
+
+1. Retrieve username from user
+2. Get registration configuration data from the server
+	- [Client-side trigger](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/templates/homepage/sections/webauthn_form.html#L503-L548)
+	- [Server-side API handler](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/views/authentication_options.py#L13-L44)
+3. If the specified username is already taken, return an error and abort
+4. If the specified username is not already taken:
+	1. Create passkey
+		- [Application handler](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/templates/homepage/sections/webauthn_form.html#L549-L555)
+		- [Library implementation](https://github.com/MasterKale/SimpleWebAuthn/blob/a169def3c663cb671cdc6bc6e00a4993944a61ae/packages/browser/src/methods/startRegistration.ts#L16-L117)
+	2. [Send passkey to the server](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/templates/homepage/sections/webauthn_form.html#L557-L568)
+	3. [Register passkey on the server](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/views/registration_verification.py#L14-L68)
+		- [Store credentials in DB](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/services/credential.py#L26-L63)
+
+#### Authentication
+
+1. Retrieve username from user
+2. Get registration configuration data from the server
+	- [Client-side trigger](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/templates/homepage/sections/webauthn_form.html#L578-L597)
+	- [Server-side API handler](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/views/authentication_options.py#L13-L44)
+3. If the specified username does not exist, return an error and abort
+4. If the specified username does exist:
+	1. Retrieve passkey from WebAuthn
+		- [Application handler](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/templates/homepage/sections/webauthn_form.html#L598-L609)
+		- [Library implementation](https://github.com/MasterKale/SimpleWebAuthn/blob/a169def3c663cb671cdc6bc6e00a4993944a61ae/packages/browser/src/methods/startAuthentication.ts#L16-L117)
+	2. [Send passkey to the server](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/templates/homepage/sections/webauthn_form.html#L611-L630)
+	3. [Validate username and passkey](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/views/authentication_verification.py#L12-L47)
+		- If username and passkey combination are not valid, return an error and abort
+	4. [Log the user in](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/views/authentication_verification.py#L49-L51)
+	5. [Create a new session cookie](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/services/session.py#L14-L18)
+	
+#### Logout
+
+1. [Handle log out request](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/views/logout.py#L6-L9)
+2. [Delete session cookie](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/services/session.py#L20-L24)
+
+----------------------------------
+
+### Registration UI	
+
+### Authentication UI
+
+- Initial state: A button that says "Log in with Passway"
+    - When clicked, user is prompted for their username
+		- When username is submitted to the server (and then what?)
+
+----------------------------------
+
+### Client-server interaction
+
+#### Authentication
+
+This is described in "Core user flows."
+
+#### Data read
+
+- TODO
+
+#### Data write
+
+- TODO
+
+----------------------------------
+
+## Data Contract
+
+- TODO
+
+----------------------------------
+
+## Resources
+
+- https://simplewebauthn.dev/
+    - https://simplewebauthn.dev/docs/packages/browser
+    - https://simplewebauthn.dev/docs/packages/server
+- https://github.com/facundofarias/awesome-websockets
