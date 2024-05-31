@@ -41,10 +41,11 @@ Status: 🚧 In progress
 ##### Authentication component
 
 - Node-based application for passkey registration and authentication
+	- Implemented as serverless (e.g. AWS Lambda or Vercel Functions) API
 	- Leverages [@simplewebauthn/server](https://simplewebauthn.dev/docs/packages/server) for WebAuthn operations
 	- Stores session data in a Redis data store that can be accessed by other back end components
 
-###### Data transfer component
+##### Data transfer component
 
 - Exposes a WebSocket interface for clients to connect to
 	- Should be implemented with one of the options from [this list](https://github.com/facundofarias/awesome-websockets)
@@ -99,11 +100,11 @@ Status: 🚧 In progress
 
 ### Registration UI	
 
+![Login/registratin mockup](https://private-user-images.githubusercontent.com/366330/335606256-ca737ab1-1b77-4bfe-82b3-ffc0d4a4e16c.png?jwt=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmF3LmdpdGh1YnVzZXJjb250ZW50LmNvbSIsImtleSI6ImtleTUiLCJleHAiOjE3MTcxNjQxNjgsIm5iZiI6MTcxNzE2Mzg2OCwicGF0aCI6Ii8zNjYzMzAvMzM1NjA2MjU2LWNhNzM3YWIxLTFiNzctNGJmZS04MmIzLWZmYzBkNGE0ZTE2Yy5wbmc_WC1BbXotQWxnb3JpdGhtPUFXUzQtSE1BQy1TSEEyNTYmWC1BbXotQ3JlZGVudGlhbD1BS0lBVkNPRFlMU0E1M1BRSzRaQSUyRjIwMjQwNTMxJTJGdXMtZWFzdC0xJTJGczMlMkZhd3M0X3JlcXVlc3QmWC1BbXotRGF0ZT0yMDI0MDUzMVQxMzU3NDhaJlgtQW16LUV4cGlyZXM9MzAwJlgtQW16LVNpZ25hdHVyZT03YTI2ZWMzNGQzNThiNGYwYzcyNzQ5ODAzMDNlMTkwMTg2ZjVjNzJlYTM0NDY0MTBmOTYwMmJhOGMyNjQ1MzZjJlgtQW16LVNpZ25lZEhlYWRlcnM9aG9zdCZhY3Rvcl9pZD0wJmtleV9pZD0wJnJlcG9faWQ9MCJ9.0euqmcsfdxiu_c6zGRxUFjKO03bzy2J6UISruKd4S0Q)
+
 ### Authentication UI
 
-- Initial state: A button that says "Log in with Passway"
-    - When clicked, user is prompted for their username
-		- When username is submitted to the server (and then what?)
+- Initial state: A form is presented for the user to sign up or log in
 
 ----------------------------------
 
