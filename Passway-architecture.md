@@ -27,6 +27,7 @@ Status: 🚧 In progress
 - User data is encrypted and decrypted on the client
 - Unencrypted user data is never transmitted from the client
 
+
 ### Server overview
 
 #### Requirements
@@ -50,8 +51,9 @@ Status: 🚧 In progress
 - Exposes a WebSocket interface for clients to connect to
 	- Should be implemented with one of the options from [this list](https://github.com/facundofarias/awesome-websockets)
 - Encrypted user data is streamed to and from the server via WebSocket connection
-- Data is stored in an object storage system (such as AWS S3) 
+- Data is stored in MongoDB instance with [GridFS](https://www.mongodb.com/docs/manual/core/gridfs/) enabled (to support large file sizes)
 - Smaller files (< 1MB) are cached in a write-through Redis layer
+	- This is a performance optimization that can be deferred to a later iteration
 
 ----------------------------------
 
@@ -129,6 +131,10 @@ This is described in "Core user flows."
 - TODO
 
 ----------------------------------
+
+## Abuse vectors
+
+- TODO: Identify ways malicious actors may abuse this system (and then mitigate them)
 
 ## Resources
 
