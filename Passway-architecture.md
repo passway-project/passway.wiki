@@ -3,7 +3,11 @@ Status: 🚧 In progress
 ## High level architecture goals
 
 - All code is open source
+	- Client code: GPL
+	- Server code: [BUSL](https://fossa.com/blog/business-source-license-requirements-provisions-history/)
 - All data transfer is end-to-end encrypted
+	- Unencrypted data is never transmitted from clients
+		- Exception: Necessary, non-sensitive metadata will be transmitted from client to server unencrypted
 - Authentication is done via [WebAuthn](https://webauthn.io/)
 
 ### Client overview
@@ -16,6 +20,7 @@ Status: 🚧 In progress
 		- WebAuthn should make this relatively seamless and can largely automate backups and redundancy via service providers like Bitwarden, Apple, and Google
 - Must be easily integrated into consuming apps
 - Must support arbitrarily large file/data transfers
+- Must support many concurrent users
 
 #### Design
 
@@ -26,7 +31,6 @@ Status: 🚧 In progress
 - Clients maintain a WebSocket connection to the server for user data operations
 - User data is encrypted and decrypted on the client
 - Unencrypted user data is never transmitted from the client
-
 
 ### Server overview
 
@@ -45,6 +49,7 @@ Status: 🚧 In progress
 	- Implemented as serverless (e.g. AWS Lambda or Vercel Functions) API
 	- Leverages [@simplewebauthn/server](https://simplewebauthn.dev/docs/packages/server) for WebAuthn operations
 	- Stores session data in a Redis data store that can be accessed by other back end components
+- Set up behind NGINX to gaurd against DDoS attacks
 
 ##### Data transfer component
 
@@ -54,6 +59,7 @@ Status: 🚧 In progress
 - Data is stored in MongoDB instance with [GridFS](https://www.mongodb.com/docs/manual/core/gridfs/) enabled (to support large file sizes)
 - Smaller files (< 1MB) are cached in a write-through Redis layer
 	- This is a performance optimization that can be deferred to a later iteration
+- Socket connections that do not provide a valid user ID + session token are rejected and closed
 
 ----------------------------------
 
@@ -100,41 +106,142 @@ Status: 🚧 In progress
 
 ----------------------------------
 
-### Registration UI	
-
-![Login/registratin mockup](https://private-user-images.githubusercontent.com/366330/335606256-ca737ab1-1b77-4bfe-82b3-ffc0d4a4e16c.png?jwt=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmF3LmdpdGh1YnVzZXJjb250ZW50LmNvbSIsImtleSI6ImtleTUiLCJleHAiOjE3MTcxNjQxNjgsIm5iZiI6MTcxNzE2Mzg2OCwicGF0aCI6Ii8zNjYzMzAvMzM1NjA2MjU2LWNhNzM3YWIxLTFiNzctNGJmZS04MmIzLWZmYzBkNGE0ZTE2Yy5wbmc_WC1BbXotQWxnb3JpdGhtPUFXUzQtSE1BQy1TSEEyNTYmWC1BbXotQ3JlZGVudGlhbD1BS0lBVkNPRFlMU0E1M1BRSzRaQSUyRjIwMjQwNTMxJTJGdXMtZWFzdC0xJTJGczMlMkZhd3M0X3JlcXVlc3QmWC1BbXotRGF0ZT0yMDI0MDUzMVQxMzU3NDhaJlgtQW16LUV4cGlyZXM9MzAwJlgtQW16LVNpZ25hdHVyZT03YTI2ZWMzNGQzNThiNGYwYzcyNzQ5ODAzMDNlMTkwMTg2ZjVjNzJlYTM0NDY0MTBmOTYwMmJhOGMyNjQ1MzZjJlgtQW16LVNpZ25lZEhlYWRlcnM9aG9zdCZhY3Rvcl9pZD0wJmtleV9pZD0wJnJlcG9faWQ9MCJ9.0euqmcsfdxiu_c6zGRxUFjKO03bzy2J6UISruKd4S0Q)
-
 ### Authentication UI
 
 - Initial state: A form is presented for the user to sign up or log in
+![Login/registratin mockup](https://private-user-images.githubusercontent.com/366330/335606256-ca737ab1-1b77-4bfe-82b3-ffc0d4a4e16c.png?jwt=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmF3LmdpdGh1YnVzZXJjb250ZW50LmNvbSIsImtleSI6ImtleTUiLCJleHAiOjE3MTcxNjQxNjgsIm5iZiI6MTcxNzE2Mzg2OCwicGF0aCI6Ii8zNjYzMzAvMzM1NjA2MjU2LWNhNzM3YWIxLTFiNzctNGJmZS04MmIzLWZmYzBkNGE0ZTE2Yy5wbmc_WC1BbXotQWxnb3JpdGhtPUFXUzQtSE1BQy1TSEEyNTYmWC1BbXotQ3JlZGVudGlhbD1BS0lBVkNPRFlMU0E1M1BRSzRaQSUyRjIwMjQwNTMxJTJGdXMtZWFzdC0xJTJGczMlMkZhd3M0X3JlcXVlc3QmWC1BbXotRGF0ZT0yMDI0MDUzMVQxMzU3NDhaJlgtQW16LUV4cGlyZXM9MzAwJlgtQW16LVNpZ25hdHVyZT03YTI2ZWMzNGQzNThiNGYwYzcyNzQ5ODAzMDNlMTkwMTg2ZjVjNzJlYTM0NDY0MTBmOTYwMmJhOGMyNjQ1MzZjJlgtQW16LVNpZ25lZEhlYWRlcnM9aG9zdCZhY3Rvcl9pZD0wJmtleV9pZD0wJnJlcG9faWQ9MCJ9.0euqmcsfdxiu_c6zGRxUFjKO03bzy2J6UISruKd4S0Q)
+
+### Registration UI	
+
+The registration experience depends on the user agent. Passway defers this concern to [`navigator.credentials.create`](https://developer.mozilla.org/en-US/docs/Web/API/CredentialsContainer/create).
+
+For example, here's the registration flow on Firefox with Bitwarden (a password manager) integrated:
+
+![WebAuthn registration UI](https://private-user-images.githubusercontent.com/366330/335879675-fcb705c0-f9c4-4658-935e-d61f8b398746.png?jwt=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmF3LmdpdGh1YnVzZXJjb250ZW50LmNvbSIsImtleSI6ImtleTUiLCJleHAiOjE3MTczNDM3OTMsIm5iZiI6MTcxNzM0MzQ5MywicGF0aCI6Ii8zNjYzMzAvMzM1ODc5Njc1LWZjYjcwNWMwLWY5YzQtNDY1OC05MzVlLWQ2MWY4YjM5ODc0Ni5wbmc_WC1BbXotQWxnb3JpdGhtPUFXUzQtSE1BQy1TSEEyNTYmWC1BbXotQ3JlZGVudGlhbD1BS0lBVkNPRFlMU0E1M1BRSzRaQSUyRjIwMjQwNjAyJTJGdXMtZWFzdC0xJTJGczMlMkZhd3M0X3JlcXVlc3QmWC1BbXotRGF0ZT0yMDI0MDYwMlQxNTUxMzNaJlgtQW16LUV4cGlyZXM9MzAwJlgtQW16LVNpZ25hdHVyZT04YWJkMDBiODBjNzQwODgzYjQ2Mjc1N2UwOTMyOTU4ZmM1NzNlY2UzMTQzZGFhZjEzN2RlMzA0NWZhZDcyZDhjJlgtQW16LVNpZ25lZEhlYWRlcnM9aG9zdCZhY3Rvcl9pZD0wJmtleV9pZD0wJnJlcG9faWQ9MCJ9.Vbta5pBN1EnJTbq4fYlIMuPkEvf5zVrJb-UKDH9IK5A)
+
+Here's the registration flow for Chromium (with no third-party password manager integration):
+
+![WebAuthn registration with Chromium](https://private-user-images.githubusercontent.com/366330/335880305-8a491ecb-ad5f-43d8-ba55-16e8254f03ec.png?jwt=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmF3LmdpdGh1YnVzZXJjb250ZW50LmNvbSIsImtleSI6ImtleTUiLCJleHAiOjE3MTczNDQzODksIm5iZiI6MTcxNzM0NDA4OSwicGF0aCI6Ii8zNjYzMzAvMzM1ODgwMzA1LThhNDkxZWNiLWFkNWYtNDNkOC1iYTU1LTE2ZTgyNTRmMDNlYy5wbmc_WC1BbXotQWxnb3JpdGhtPUFXUzQtSE1BQy1TSEEyNTYmWC1BbXotQ3JlZGVudGlhbD1BS0lBVkNPRFlMU0E1M1BRSzRaQSUyRjIwMjQwNjAyJTJGdXMtZWFzdC0xJTJGczMlMkZhd3M0X3JlcXVlc3QmWC1BbXotRGF0ZT0yMDI0MDYwMlQxNjAxMjlaJlgtQW16LUV4cGlyZXM9MzAwJlgtQW16LVNpZ25hdHVyZT1lNWUwNThmNzUxYzlkOTBmNDk0NmQxMGIxODY0Zjk2MzM0YjU4YmE3ZTk1ODU2YjM3ZGUyYWEwN2I3OWYxZTBmJlgtQW16LVNpZ25lZEhlYWRlcnM9aG9zdCZhY3Rvcl9pZD0wJmtleV9pZD0wJnJlcG9faWQ9MCJ9.Z4CAoAu12CV0t2TaeyEkGKFf2ZWowb8R-zWnidRK7Yc)
 
 ----------------------------------
 
-### Client-server interaction
+### Client-server interaction data contract
 
 #### Authentication
 
-This is described in "Core user flows."
+This is REST API flow described in "Core user flows."
+
+Get authentication options to configure client passkeys with
+
+```
+POST /v1/authentication/options
+```
+
+Verify the response from a WebAuthn registration ceremony
+
+```
+POST /v1/registration/verification
+```
+
+Verify the response from a WebAuthn authentication ceremony
+
+```
+POST /v1/authencation/verification
+```
+
+Delete passkey on the server
+
+```
+DELETE /v1/credential/:credentialId/delete
+```
 
 #### Data read
 
-- TODO
+This is done via an established WebSocket connection.
+
+Message payload:
+
+```json
+{
+	"operation": "DATA_REQUEST",
+	"user-id": "<some user ID>",
+	"data-key": "<some data key>",
+	"token": "<session token>"
+}
+```
+
+If the request is valid, the server would then send partial chunks of user data via sequential WebSocket frames that look like:
+
+```js
+{
+	"operation": "DATA_RESPONSE",
+	"error": null,
+	"user-id": "<some user ID>",
+	"data-key": "<some data key>",
+	"data-chunk-index" 0, // Or whatever the index of the chunk is
+	"data-chunk-length": 1024, // Or however many data chunks there are
+	"data-chunk": "<encrypted chunk of data>"
+}
+```
+
+If the request is invalid:
+
+```js
+{
+	"operation": "DATA_RESPONSE",
+	"error": {
+		"code": 1, // Of whatever the error code integer is
+		"message": "Invalid authentication" // Or whatever the error message is
+	},
+	"user-id": "<some user ID>",
+	"data-key": "<some data key>"
+}
+```
 
 #### Data write
 
-- TODO
+This is done via an established WebSocket connection.
 
-----------------------------------
+Message payload:
 
-## Data Contract
+```js
+{
+	"operation": "DATA_WRITE",
+	"user-id": "<some user ID>",
+	"data-key": "<some data key>",
+	"token": "<session token>",
+	"data-key": "<some data key>",
+	"data-chunk-index" 0, // Or whatever the index of the chunk is
+	"data-chunk-length": 1024, // Or however many data chunks there are
+	"data-chunk": "<encrypted chunk of data>"
+}
+```
 
-- TODO
+Upon successful transmission of a chunk, the server would respond with the following success message:
+
+```js
+{
+	"operation": "DATA_RECEIVED",
+	"complete": false, // Will be true for the final chunk
+	"user-id": "<some user ID>",
+	"data-key": "<some data key>",
+	"data-chunk-index" 0, // Or whatever the index of the chunk is
+	"data-chunk-length": 1024, // Or however many data chunks there are
+}
+```
 
 ----------------------------------
 
 ## Abuse vectors
 
 - TODO: Identify ways malicious actors may abuse this system (and then mitigate them)
+
+- Encryption key exfiltration
+- Excessive data consumption
+
+## Vulnerabilities
+
+- TODO: Identify flaws with this design (andd then mitigate them)
 
 ## Resources
 
