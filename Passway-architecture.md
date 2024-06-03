@@ -1,5 +1,9 @@
 Status: 🚧 In progress
 
+# Passway
+
+Passway enables anonymous and secure cloud storage.
+
 ## High level architecture goals
 
 - All code is open source
@@ -9,6 +13,7 @@ Status: 🚧 In progress
 	- Unencrypted data is never transmitted from clients
 		- Exception: Necessary, non-sensitive metadata will be transmitted from client to server unencrypted
 - Authentication is done via [WebAuthn](https://webauthn.io/)
+- Stack can be self-hosted
 
 ### Client overview
 
@@ -29,8 +34,17 @@ Status: 🚧 In progress
 	- Future goal: Support headless authentication so consumers can implement their own authentication UI
 - Leverages [@simplewebauthn/browser](https://simplewebauthn.dev/docs/packages/browser) for WebAuthn operations
 - Clients maintain a WebSocket connection to the server for user data operations
-- User data is encrypted and decrypted on the client
 - Unencrypted user data is never transmitted from the client
+
+##### Data upload
+
+- Encrypts each data chunk before sending it to the server
+- For large data uploads, chunks are stored to IndexedDB prior to uploading when it is available (this avoids loading the entire file in memory)
+
+##### Data download
+
+- Decrypts each data chunk as they are received from the server
+- For large data downloads, chunks are stored to IndexedDB when it is available (this avoids storing the entire file in memory)
 
 ### Server overview
 
@@ -46,20 +60,33 @@ Status: 🚧 In progress
 ##### Authentication component
 
 - Node-based application for passkey registration and authentication
-	- Implemented as serverless (e.g. AWS Lambda or Vercel Functions) API
+	- Implemented as serverless API on top of [Apache OpenWhisk](https://github.com/apache/openwhisk)
 	- Leverages [@simplewebauthn/server](https://simplewebauthn.dev/docs/packages/server) for WebAuthn operations
 	- Stores session data in a Redis data store that can be accessed by other back end components
-- Set up behind NGINX to gaurd against DDoS attacks
+- Set up behind NGINX + [modsecurity](https://github.com/owasp-modsecurity/ModSecurity-nginx) to guard against DDoS attacks
 
 ##### Data transfer component
 
 - Exposes a WebSocket interface for clients to connect to
 	- Should be implemented with one of the options from [this list](https://github.com/facundofarias/awesome-websockets)
 - Encrypted user data is streamed to and from the server via WebSocket connection
-- Data is stored in MongoDB instance with [GridFS](https://www.mongodb.com/docs/manual/core/gridfs/) enabled (to support large file sizes)
 - Smaller files (< 1MB) are cached in a write-through Redis layer
 	- This is a performance optimization that can be deferred to a later iteration
 - Socket connections that do not provide a valid user ID + session token are rejected and closed
+- Socket connection concurrency is limited by a configurable number (a good default could be 50)
+
+##### Data management component
+
+- Data is stored in MongoDB instance with [GridFS](https://www.mongodb.com/docs/manual/core/gridfs/) enabled (to support large file sizes)
+- Data is written one partial chunk at a time
+	- This is done to enable storing of arbitrarily large files and keep memory overhead low
+- Defines a quota of available storage for a given user ID (configurable, but a good default could be 10 GB)
+	- When quota is exceeded, write operations fail with a descriptive error message
+- Data write operations are atomic upserts
+	- When a data stream is received, it is stored in a temporary MongoDB record and then moved to the record specified by the associated `data-key` once all chunks are received
+		- This is done to ensure that data is not corrupted if streams are interrupted
+- Stale data can be set to be evicted at a configurable interval
+- Data associated with a stale (unused) Passkey can set to be evicted at a configurable interval
 
 ----------------------------------
 
@@ -234,14 +261,11 @@ Upon successful transmission of a chunk, the server would respond with the follo
 
 ## Abuse vectors
 
-- TODO: Identify ways malicious actors may abuse this system (and then mitigate them)
-
 - Encryption key exfiltration
-- Excessive data consumption
 
 ## Vulnerabilities
 
-- TODO: Identify flaws with this design (andd then mitigate them)
+- TODO: Identify flaws with this design (and then mitigate them)
 
 ## Resources
 
