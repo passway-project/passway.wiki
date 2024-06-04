@@ -1,4 +1,4 @@
-Status: 🚧 In progress
+Status: 💡 Seeking feedback
 
 # Passway
 
@@ -20,7 +20,7 @@ Passway enables anonymous and secure cloud storage.
 #### Requirements
 
 - Must handle user authentication
-- Must never expose user private keys
+- Must never expose user's private keys
 - Must manage user data encryption key (their WebAuthn public key)
 	- It is up to the user to manage and safeguard this key
 		- WebAuthn should make this relatively seamless and can largely automate backups and redundancy via service providers like Bitwarden, Apple, and Google
@@ -87,6 +87,7 @@ Passway enables anonymous and secure cloud storage.
 		- This is done to ensure that data is not corrupted if streams are interrupted
 - Stale data can be set to be evicted at a configurable interval
 - Data associated with a stale (unused) Passkey can set to be evicted at a configurable interval
+- Scaling is done horizontally via [MongoDB sharding](https://www.mongodb.com/docs/manual/sharding/)
 
 ----------------------------------
 
@@ -156,27 +157,27 @@ Here's the registration flow for Chromium (with no third-party password manager 
 
 #### Authentication
 
-This is REST API flow described in "Core user flows."
+This is the REST API flow described in "Core user flows."
 
-Get authentication options to configure client passkeys with
+Get authentication options to configure client passkeys with:
 
 ```
 POST /v1/authentication/options
 ```
 
-Verify the response from a WebAuthn registration ceremony
+Verify the response from a WebAuthn registration ceremony:
 
 ```
 POST /v1/registration/verification
 ```
 
-Verify the response from a WebAuthn authentication ceremony
+Verify the response from a WebAuthn authentication ceremony:
 
 ```
 POST /v1/authencation/verification
 ```
 
-Delete passkey on the server
+Delete passkey on the server:
 
 ```
 DELETE /v1/credential/:credentialId/delete
