@@ -11,7 +11,7 @@ Passway enables anonymous and secure cloud storage.
 	- Server code: [BUSL](https://fossa.com/blog/business-source-license-requirements-provisions-history/)
 - All data transfer is end-to-end encrypted
 	- Unencrypted data is never transmitted from clients
-		- Exception: Necessary, non-sensitive metadata will be transmitted from client to server unencrypted
+		- Exception: Functionally necessary, non-sensitive metadata will be transmitted from client to server unencrypted
 - Authentication is done via [WebAuthn](https://webauthn.io/)
 - Stack can be self-hosted
 
@@ -20,7 +20,8 @@ Passway enables anonymous and secure cloud storage.
 #### Requirements
 
 - Must handle user authentication
-- Must maintain user data encryption key
+- Must never expose user private keys
+- Must manage user data encryption key (their WebAuthn public key)
 	- It is up to the user to manage and safeguard this key
 		- WebAuthn should make this relatively seamless and can largely automate backups and redundancy via service providers like Bitwarden, Apple, and Google
 - Must be easily integrated into consuming apps
@@ -38,19 +39,18 @@ Passway enables anonymous and secure cloud storage.
 
 ##### Data upload
 
-- Encrypts each data chunk before sending it to the server
+- Encrypts each data chunk with user's public key before sending it to the server
 - For large data uploads, chunks are stored to IndexedDB prior to uploading when it is available (this avoids loading the entire file in memory)
 
 ##### Data download
 
-- Decrypts each data chunk as they are received from the server
-- For large data downloads, chunks are stored to IndexedDB when it is available (this avoids storing the entire file in memory)
+- Decrypts each data chunk with the user's private key as they are received from the server
+- Chunks are cached to IndexedDB when it is available (this avoids storing the entire file in memory)
 
 ### Server overview
 
 #### Requirements
 
-- Must not have user data encryption keys
 - Must support arbitrarily large file/data transfers
 - Must support low latency data transfer
 - Must support extremely large data storage (many terabytes)
@@ -60,7 +60,7 @@ Passway enables anonymous and secure cloud storage.
 ##### Authentication component
 
 - Node-based application for passkey registration and authentication
-	- Implemented as serverless API on top of [Apache OpenWhisk](https://github.com/apache/openwhisk)
+	- Implemented as serverless API with [Koa](https://koajs.com/) or similar
 	- Leverages [@simplewebauthn/server](https://simplewebauthn.dev/docs/packages/server) for WebAuthn operations
 	- Stores session data in a Redis data store that can be accessed by other back end components
 - Set up behind NGINX + [modsecurity](https://github.com/owasp-modsecurity/ModSecurity-nginx) to guard against DDoS attacks
@@ -259,13 +259,11 @@ Upon successful transmission of a chunk, the server would respond with the follo
 
 ----------------------------------
 
-## Abuse vectors
+## Pitfalls with this design
 
-- Encryption key exfiltration
-
-## Vulnerabilities
-
-- TODO: Identify flaws with this design (and then mitigate them)
+- User loses access to passkey
+	- User's access to their data is lost
+	- Data may be evicted after being stale for a configurable period of time
 
 ## Resources
 
