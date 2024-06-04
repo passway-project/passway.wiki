@@ -14,6 +14,7 @@ Passway enables anonymous and secure cloud storage.
 		- Exception: Functionally necessary, non-sensitive metadata will be transmitted from client to server unencrypted
 - Authentication is done via [WebAuthn](https://webauthn.io/)
 - Stack can be self-hosted
+- Data can be securely shared between users
 
 ### Client overview
 
@@ -25,7 +26,7 @@ Passway enables anonymous and secure cloud storage.
 	- It is up to the user to manage and safeguard this key
 		- WebAuthn should make this relatively seamless and can largely automate backups and redundancy via service providers like Bitwarden, Apple, and Google
 - Must be easily integrated into consuming apps
-- Must support arbitrarily large file/data transfers
+- Must support arbitrarily large data transfers
 - Must support many concurrent users
 
 #### Design
@@ -40,18 +41,18 @@ Passway enables anonymous and secure cloud storage.
 ##### Data upload
 
 - Encrypts each data chunk with user's public key before sending it to the server
-- For large data uploads, chunks are stored to IndexedDB prior to uploading when it is available (this avoids loading the entire file in memory)
+- For large data uploads, chunks are stored to IndexedDB prior to uploading when it is available (this avoids loading the entire content in memory)
 
 ##### Data download
 
 - Decrypts each data chunk with the user's private key as they are received from the server
-- Chunks are cached to IndexedDB when it is available (this avoids storing the entire file in memory)
+- Chunks are cached to IndexedDB when it is available (this avoids storing the entire content in memory)
 
 ### Server overview
 
 #### Requirements
 
-- Must support arbitrarily large file/data transfers
+- Must support arbitrarily large data transfers
 - Must support low latency data transfer
 - Must support extremely large data storage (many terabytes)
 
@@ -64,26 +65,28 @@ Passway enables anonymous and secure cloud storage.
 	- Leverages [@simplewebauthn/server](https://simplewebauthn.dev/docs/packages/server) for WebAuthn operations
 	- Stores session data in a Redis data store that can be accessed by other back end components
 - Set up behind NGINX + [modsecurity](https://github.com/owasp-modsecurity/ModSecurity-nginx) to guard against DDoS attacks
+- Stores user data (such as username and public key) in the data managment component (outlined below)
 
 ##### Data transfer component
 
 - Exposes a WebSocket interface for clients to connect to
 	- Should be implemented with one of the options from [this list](https://github.com/facundofarias/awesome-websockets)
 - Encrypted user data is streamed to and from the server via WebSocket connection
-- Smaller files (< 1MB) are cached in a write-through Redis layer
+- Smaller content (< 1MB) is cached in a write-through Redis layer
 	- This is a performance optimization that can be deferred to a later iteration
 - Socket connections that do not provide a valid user ID + session token are rejected and closed
 - Socket connection concurrency is limited by a configurable number (a good default could be 50)
 
 ##### Data management component
 
-- Data is stored in MongoDB instance with [GridFS](https://www.mongodb.com/docs/manual/core/gridfs/) enabled (to support large file sizes)
+- Data is stored in MongoDB instance with [GridFS](https://www.mongodb.com/docs/manual/core/gridfs/) enabled (to support large content sizes)
 - Data is written one partial chunk at a time
-	- This is done to enable storing of arbitrarily large files and keep memory overhead low
+	- This is done to enable storing of arbitrarily large content and keep memory overhead low
+- Stores both metadata on individual users (such as their username and public key) and their application data
 - Defines a quota of available storage for a given user ID (configurable, but a good default could be 10 GB)
 	- When quota is exceeded, write operations fail with a descriptive error message
 - Data write operations are atomic upserts
-	- When a data stream is received, it is stored in a temporary MongoDB record and then moved to the record specified by the associated `data-key` once all chunks are received
+	- When a data stream is received, it is stored in a temporary MongoDB record and then moved to the record specified by the associated `content-key` once all chunks are received
 		- This is done to ensure that data is not corrupted if streams are interrupted
 - Stale data can be set to be evicted at a configurable interval
 - Data associated with a stale (unused) Passkey can set to be evicted at a configurable interval
@@ -183,29 +186,29 @@ Delete passkey on the server:
 DELETE /v1/credential/:credentialId/delete
 ```
 
-#### Data read
+#### Content retrieval
 
 This is done via an established WebSocket connection.
 
 Message payload:
 
-```json
+```js
 {
 	"operation": "DATA_REQUEST",
 	"user-id": "<some user ID>",
-	"data-key": "<some data key>",
+	"content-key": "<some content key>",
 	"token": "<session token>"
 }
 ```
 
-If the request is valid, the server would then send partial chunks of user data via sequential WebSocket frames that look like:
+If the request is valid, the server would then send partial chunks of content data via sequential WebSocket frames that look like:
 
 ```js
 {
 	"operation": "DATA_RESPONSE",
 	"error": null,
 	"user-id": "<some user ID>",
-	"data-key": "<some data key>",
+	"content-key": "<some content key>",
 	"data-chunk-index" 0, // Or whatever the index of the chunk is
 	"data-chunk-length": 1024, // Or however many data chunks there are
 	"data-chunk": "<encrypted chunk of data>"
@@ -218,15 +221,15 @@ If the request is invalid:
 {
 	"operation": "DATA_RESPONSE",
 	"error": {
-		"code": 1, // Of whatever the error code integer is
+		"code": 1, // Or whatever the error code integer is
 		"message": "Invalid authentication" // Or whatever the error message is
 	},
 	"user-id": "<some user ID>",
-	"data-key": "<some data key>"
+	"content-key": "<some content key>"
 }
 ```
 
-#### Data write
+#### Content uploading
 
 This is done via an established WebSocket connection.
 
@@ -236,27 +239,86 @@ Message payload:
 {
 	"operation": "DATA_WRITE",
 	"user-id": "<some user ID>",
-	"data-key": "<some data key>",
+	"content-key": "<some content key>",
 	"token": "<session token>",
-	"data-key": "<some data key>",
+	"content-key": "<some content key>",
 	"data-chunk-index" 0, // Or whatever the index of the chunk is
 	"data-chunk-length": 1024, // Or however many data chunks there are
-	"data-chunk": "<encrypted chunk of data>"
+	"data-chunk": "<encrypted chunk of data>",
+	"error": null
 }
 ```
 
-Upon successful transmission of a chunk, the server would respond with the following success message:
+Upon successful receipt of a chunk, the server would respond with the following success message:
 
 ```js
 {
 	"operation": "DATA_RECEIVED",
 	"complete": false, // Will be true for the final chunk
 	"user-id": "<some user ID>",
-	"data-key": "<some data key>",
+	"content-key": "<some content key>",
 	"data-chunk-index" 0, // Or whatever the index of the chunk is
 	"data-chunk-length": 1024, // Or however many data chunks there are
+	"error": null
 }
 ```
+
+#### User data retrieval
+
+This is done via an established WebSocket connection.
+
+Message payload:
+
+```js
+{
+	"operation": "USER_DATA_REQUEST",
+	"user-id": "<some user ID>"
+}
+```
+
+Response if user exists:
+
+```js
+{
+	"operation": "USER_DATA_RESPONSE",
+	"user-id": "<some user ID>",
+	"error": null,
+	"publicKey": "<public key for user-id>"
+}
+```
+
+Response if user does not exists:
+
+```js
+{
+	"operation": "USER_DATA_RESPONSE",
+	"user-id": "<some user ID>",
+	"error": {
+		"code": 1, // Or whatever the error code integer is
+		"message": "User not found" // Or whatever the error message is
+	}
+}
+```
+
+----------------------------------
+
+## Data sharing
+
+Users should be able to securely share data with each other through Passway. This can be deferred to a post-MVP iteration, but the initial design should account for it.
+
+### Flow
+
+Assuming User A wants to share data with User B:
+
+- User A produces a one-time use message containing a random key and content metadata (such as its ID), and encrypts their data with it
+- User A sends the encrypted message to the server to be stored (like any other data)
+- User A retrieves the public key of User B from the server
+- User A encrypts a message containing the one-time message key and nonsensitive metadata about the shared data with User B's public key
+- User A sends the encrypted metadata message to the server to an "inbox" on the server for user B
+- User B retrieves the encrypted metadata message from their inbox on the server
+- User B decrypts the metadata message with their private key which contains content ID and decryption password
+- User B retrieves the encrypted content from the server
+- User B decrypts the downloaded content
 
 ----------------------------------
 
