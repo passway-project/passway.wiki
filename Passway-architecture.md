@@ -300,13 +300,11 @@ Response if user does not exists:
 }
 ```
 
-* * *
-
-## Data sharing
+### Data sharing
 
 Users should be able to securely share data with each other through Passway. This can be deferred to a post-MVP iteration, but the initial design should account for it.
 
-### Flow
+#### Flow
 
 Assuming User A wants to share data with User B:
 
@@ -319,8 +317,6 @@ Assuming User A wants to share data with User B:
 - User B decrypts the metadata message with their private key which contains content ID and decryption password
 - User B retrieves the encrypted content from the server
 - User B decrypts the downloaded content
-
-* * *
 
 ## Pitfalls with this design
 
