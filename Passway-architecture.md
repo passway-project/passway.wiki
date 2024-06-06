@@ -1,4 +1,4 @@
-Status: 💡 Seeking feedback
+Status: 💡 Seeking feedback ([please leave it here](https://github.com/passway-project/passway/discussions/2))
 
 # Passway
 
