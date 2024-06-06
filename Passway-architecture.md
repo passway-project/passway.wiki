@@ -58,7 +58,8 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 
 #### Design
 
-![System design diagram](https://private-user-images.githubusercontent.com/366330/336868688-b6b176f0-0053-4126-b991-eb153544b025.png?jwt=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmF3LmdpdGh1YnVzZXJjb250ZW50LmNvbSIsImtleSI6ImtleTUiLCJleHAiOjE3MTc1OTYxNTYsIm5iZiI6MTcxNzU5NTg1NiwicGF0aCI6Ii8zNjYzMzAvMzM2ODY4Njg4LWI2YjE3NmYwLTAwNTMtNDEyNi1iOTkxLWViMTUzNTQ0YjAyNS5wbmc_WC1BbXotQWxnb3JpdGhtPUFXUzQtSE1BQy1TSEEyNTYmWC1BbXotQ3JlZGVudGlhbD1BS0lBVkNPRFlMU0E1M1BRSzRaQSUyRjIwMjQwNjA1JTJGdXMtZWFzdC0xJTJGczMlMkZhd3M0X3JlcXVlc3QmWC1BbXotRGF0ZT0yMDI0MDYwNVQxMzU3MzZaJlgtQW16LUV4cGlyZXM9MzAwJlgtQW16LVNpZ25hdHVyZT1lNjlhZTcxMTBjZTRjYThkM2FiZjM3YTdlNmRkN2Y2ODNhMWUyZTRlNjBiYmMxNWQ0ZWM5ZTBjNjQ0NmYyOTBmJlgtQW16LVNpZ25lZEhlYWRlcnM9aG9zdCZhY3Rvcl9pZD0wJmtleV9pZD0wJnJlcG9faWQ9MCJ9.V2uqtVTTDU046G-3hZxcMrrzzfR47gJz0yyh019DfEk)
+![System design diagram](https://github.com/passway-project/passway/assets/366330/7cf9956c-17b1-482f-b880-28a155808545)
+
 
 ##### Authentication component
 
@@ -93,8 +94,6 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 - Stale data can be set to be evicted at a configurable interval
 - Data associated with a stale (unused) Passkey can set to be evicted at a configurable interval
 - Scaling is done horizontally via [MongoDB sharding](https://www.mongodb.com/docs/manual/sharding/)
-
-* * *
 
 ### Core user flows
 
@@ -137,12 +136,11 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 1.  [Handle log out request](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/views/logout.py#L6-L9)
 2.  [Delete session cookie](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/services/session.py#L20-L24)
 
-* * *
-
 ### Authentication UI
 
 - Initial state: A form is presented for the user to sign up or log in  
-    ![Login/registratin mockup](https://private-user-images.githubusercontent.com/366330/335606256-ca737ab1-1b77-4bfe-82b3-ffc0d4a4e16c.png?jwt=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmF3LmdpdGh1YnVzZXJjb250ZW50LmNvbSIsImtleSI6ImtleTUiLCJleHAiOjE3MTcxNjQxNjgsIm5iZiI6MTcxNzE2Mzg2OCwicGF0aCI6Ii8zNjYzMzAvMzM1NjA2MjU2LWNhNzM3YWIxLTFiNzctNGJmZS04MmIzLWZmYzBkNGE0ZTE2Yy5wbmc_WC1BbXotQWxnb3JpdGhtPUFXUzQtSE1BQy1TSEEyNTYmWC1BbXotQ3JlZGVudGlhbD1BS0lBVkNPRFlMU0E1M1BRSzRaQSUyRjIwMjQwNTMxJTJGdXMtZWFzdC0xJTJGczMlMkZhd3M0X3JlcXVlc3QmWC1BbXotRGF0ZT0yMDI0MDUzMVQxMzU3NDhaJlgtQW16LUV4cGlyZXM9MzAwJlgtQW16LVNpZ25hdHVyZT03YTI2ZWMzNGQzNThiNGYwYzcyNzQ5ODAzMDNlMTkwMTg2ZjVjNzJlYTM0NDY0MTBmOTYwMmJhOGMyNjQ1MzZjJlgtQW16LVNpZ25lZEhlYWRlcnM9aG9zdCZhY3Rvcl9pZD0wJmtleV9pZD0wJnJlcG9faWQ9MCJ9.0euqmcsfdxiu_c6zGRxUFjKO03bzy2J6UISruKd4S0Q)
+    ![Login/registration mockup](https://github.com/passway-project/passway/assets/366330/d8c52d6b-16aa-4f1b-8993-36aed4b8099d)
+
 
 ### Registration UI
 
@@ -150,13 +148,13 @@ The registration experience depends on the user agent. Passway defers this conce
 
 For example, here's the registration flow on Firefox with Bitwarden (a password manager) integrated:
 
-![WebAuthn registration UI](https://private-user-images.githubusercontent.com/366330/335879675-fcb705c0-f9c4-4658-935e-d61f8b398746.png?jwt=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmF3LmdpdGh1YnVzZXJjb250ZW50LmNvbSIsImtleSI6ImtleTUiLCJleHAiOjE3MTczNDM3OTMsIm5iZiI6MTcxNzM0MzQ5MywicGF0aCI6Ii8zNjYzMzAvMzM1ODc5Njc1LWZjYjcwNWMwLWY5YzQtNDY1OC05MzVlLWQ2MWY4YjM5ODc0Ni5wbmc_WC1BbXotQWxnb3JpdGhtPUFXUzQtSE1BQy1TSEEyNTYmWC1BbXotQ3JlZGVudGlhbD1BS0lBVkNPRFlMU0E1M1BRSzRaQSUyRjIwMjQwNjAyJTJGdXMtZWFzdC0xJTJGczMlMkZhd3M0X3JlcXVlc3QmWC1BbXotRGF0ZT0yMDI0MDYwMlQxNTUxMzNaJlgtQW16LUV4cGlyZXM9MzAwJlgtQW16LVNpZ25hdHVyZT04YWJkMDBiODBjNzQwODgzYjQ2Mjc1N2UwOTMyOTU4ZmM1NzNlY2UzMTQzZGFhZjEzN2RlMzA0NWZhZDcyZDhjJlgtQW16LVNpZ25lZEhlYWRlcnM9aG9zdCZhY3Rvcl9pZD0wJmtleV9pZD0wJnJlcG9faWQ9MCJ9.Vbta5pBN1EnJTbq4fYlIMuPkEvf5zVrJb-UKDH9IK5A)
+![WebAuthn registration UI](https://github.com/passway-project/passway/assets/366330/b90adbae-a339-43a0-ac01-5dfc4cc64904)
+
 
 Here's the registration flow for Chromium (with no third-party password manager integration):
 
-![WebAuthn registration with Chromium](https://private-user-images.githubusercontent.com/366330/335880305-8a491ecb-ad5f-43d8-ba55-16e8254f03ec.png?jwt=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmF3LmdpdGh1YnVzZXJjb250ZW50LmNvbSIsImtleSI6ImtleTUiLCJleHAiOjE3MTczNDQzODksIm5iZiI6MTcxNzM0NDA4OSwicGF0aCI6Ii8zNjYzMzAvMzM1ODgwMzA1LThhNDkxZWNiLWFkNWYtNDNkOC1iYTU1LTE2ZTgyNTRmMDNlYy5wbmc_WC1BbXotQWxnb3JpdGhtPUFXUzQtSE1BQy1TSEEyNTYmWC1BbXotQ3JlZGVudGlhbD1BS0lBVkNPRFlMU0E1M1BRSzRaQSUyRjIwMjQwNjAyJTJGdXMtZWFzdC0xJTJGczMlMkZhd3M0X3JlcXVlc3QmWC1BbXotRGF0ZT0yMDI0MDYwMlQxNjAxMjlaJlgtQW16LUV4cGlyZXM9MzAwJlgtQW16LVNpZ25hdHVyZT1lNWUwNThmNzUxYzlkOTBmNDk0NmQxMGIxODY0Zjk2MzM0YjU4YmE3ZTk1ODU2YjM3ZGUyYWEwN2I3OWYxZTBmJlgtQW16LVNpZ25lZEhlYWRlcnM9aG9zdCZhY3Rvcl9pZD0wJmtleV9pZD0wJnJlcG9faWQ9MCJ9.Z4CAoAu12CV0t2TaeyEkGKFf2ZWowb8R-zWnidRK7Yc)
+![WebAuthn registration with Chromium](https://github.com/passway-project/passway/assets/366330/cfbcbd39-d5ae-409b-9a4a-0458879f7159)
 
-* * *
 
 ### Client-server interaction data contract
 
