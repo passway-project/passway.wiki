@@ -58,7 +58,7 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 
 #### Design
 
-![System design diagram](https://github.com/passway-project/passway/assets/366330/9fb94f9c-af6b-45c6-8979-d468b32d248b)
+![System design diagram](https://github.com/passway-project/passway/assets/366330/ca3b9fda-84e0-45c9-82b9-29e0ebefd380)
 
 ##### Authentication component
 
