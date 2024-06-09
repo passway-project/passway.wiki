@@ -82,18 +82,19 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 
 ##### Data management component
 
-- Data is stored in MongoDB instance with [GridFS](https://www.mongodb.com/docs/manual/core/gridfs/) enabled (to support large content sizes)
+- Data is stored in [MinIO](https://min.io/)
+	- The data store should be treated as an implementation detail. There should be a common interface that allows users to swap MinIO for another data store such as S3 or MongoDB
 - Data is written one partial chunk at a time
     - This is done to enable storing of arbitrarily large content and keep memory overhead low
 - Stores both metadata on individual users (such as their username and public key) and their application data
 - Defines a quota of available storage for a given user ID (configurable, but a good default could be 10 GB)
     - When quota is exceeded, write operations fail with a descriptive error message
 - Data write operations are atomic upserts
-    - When a data stream is received, it is stored in a temporary MongoDB record and then moved to the record specified by the associated `content-key` once all chunks are received
+    - When a data stream is received, it is stored in a temporary MinIO object and then moved to the record specified by the associated `content-key` once all chunks are received
         - This is done to ensure that data is not corrupted if streams are interrupted
 - Stale data can be set to be evicted at a configurable interval
 - Data associated with a stale (unused) Passkey can set to be evicted at a configurable interval
-- Scaling is done horizontally via [MongoDB sharding](https://www.mongodb.com/docs/manual/sharding/)
+- Scaling is done horizontally via [MinIO Server Pools](https://min.io/product/scalable-object-storage)
 
 ### Core user flows
 
