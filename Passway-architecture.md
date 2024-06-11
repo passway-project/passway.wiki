@@ -69,15 +69,26 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 - Set up behind NGINX + [modsecurity](https://github.com/owasp-modsecurity/ModSecurity-nginx) to guard against DDoS attacks
 - Stores user data (such as username and public key) in the data management component (outlined below)
 
+> [!NOTE]
+> **Why Koa**: The authentication web app is generally pretty unexotic, so a conventional web app framework should suffice. Koa is the successor to Express.js, which would probably also meet the needs of the project, but is outdated.
+
+> [!NOTE]
+> **Why NGINX**: NGINX is a tried-and-true solution for managing high traffic load to web servers. The request load management needs of Passway are not particularly unique.
+
 ##### Data transfer component
 
-- Exposes a WebSocket interface for clients to connect to
-    - Should be implemented with one of the options from [this list](https://github.com/facundofarias/awesome-websockets)
+- Exposes a WebSocket interface (via [Socket.io](https://socket.io/) for clients to connect to
 - Encrypted user data is streamed to and from the server via WebSocket connection
 - Smaller content (< 1MB) is cached in a write-through Valkey layer
     - This is a performance optimization that can be deferred to a later iteration
 - Socket connections that do not provide a valid user ID + session token are rejected and closed
 - Socket connection concurrency is limited by a configurable number (a good default could be 50)
+
+> [!NOTE]
+> **Why Socket.io**: Socket.io is semi-standard WebSocket solution for servers. It seems like a good option to start with, but we may look to alternatives if limitations are discovered.
+
+> [!NOTE]
+> **Why Valkey**: Valkey is the open source successor to Redis. Redis would also work well, but [its license terms](https://redis.io/legal/licenses/) are not a good fit for Passway.
 
 ##### Data management component
 
