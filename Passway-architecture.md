@@ -65,7 +65,7 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 - Node-based application for passkey registration and authentication
     - Implemented as serverless API with [Koa](https://koajs.com/) or similar
     - Leverages [@simplewebauthn/server](https://simplewebauthn.dev/docs/packages/server) for WebAuthn operations
-    - Stores session data in a Redis data store that can be accessed by other back end components
+    - Stores session data in a [Valkey](https://valkey.io/) data store that can be accessed by other back end components
 - Set up behind NGINX + [modsecurity](https://github.com/owasp-modsecurity/ModSecurity-nginx) to guard against DDoS attacks
 - Stores user data (such as username and public key) in the data management component (outlined below)
 
@@ -74,7 +74,7 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 - Exposes a WebSocket interface for clients to connect to
     - Should be implemented with one of the options from [this list](https://github.com/facundofarias/awesome-websockets)
 - Encrypted user data is streamed to and from the server via WebSocket connection
-- Smaller content (< 1MB) is cached in a write-through Redis layer
+- Smaller content (< 1MB) is cached in a write-through Valkey layer
     - This is a performance optimization that can be deferred to a later iteration
 - Socket connections that do not provide a valid user ID + session token are rejected and closed
 - Socket connection concurrency is limited by a configurable number (a good default could be 50)
