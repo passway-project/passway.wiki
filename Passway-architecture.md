@@ -15,6 +15,8 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 - Authentication is done via [WebAuthn](https://webauthn.io/)
 - Stack can be self-hosted
 - Data can be securely shared between users
+- Can be run on a laptop for local development
+- Can be deployed in a data center and horizontally scaled out
 
 ### Client overview
 
@@ -103,8 +105,8 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 		- When a data stream is received, it is stored in a temporary MinIO object and then moved to the object specified by the associated `content-key` once all chunks are received
 			- This is done to ensure that data is not corrupted if streams are interrupted
 - Defines a quota of available content storage for a given user ID (configurable, but a good default could be 10 GB)
-- Stale user content can be set to be evicted at a configurable interval
-- Content associated with a stale (unused) Passkey can set to be evicted at a configurable interval
+- Content associated with a stale (unused) Passkey can be set to be evicted at a configurable interval, along with the passkey
+  - This is intended to be an abuse mitigation (e.g. a malicious user storing useless data to consume DB space) and resource management mechanism 
 
 > [!NOTE]
 > **Why PostGres**: User account CRUD operations are likely to be most straightforward with a relational database, and PostGres seems to be as good of an option as any.
