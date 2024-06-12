@@ -105,6 +105,12 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 - Stale user content can be set to be evicted at a configurable interval
 - Content associated with a stale (unused) Passkey can set to be evicted at a configurable interval
 
+> [!NOTE]
+> **Why PostGres**: User account CRUD operations are likely to be most straightforward with a relational database, and PostGres seems to be as good of an option as any.
+
+> [!NOTE]
+> **Why MinIO**: The user content that Passway stores will be encrypted before it reaches the server. This reduces the server to being little more than a dumb data store for which [object storage](https://cloud.google.com/learn/what-is-object-storage) seems like a good fit. MinIO also supports [streamed uploads](https://min.io/docs/minio/linux/developers/javascript/API.html#putObject), which is necessary for managing memory usage.
+
 ### Core user flows
 
 #### Registration
