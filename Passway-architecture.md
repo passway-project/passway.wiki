@@ -70,7 +70,7 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 - Stores user data (such as username and public key) in the data management component (outlined below)
 
 > [!NOTE]
-> **Why Koa**: The authentication web app is generally pretty unexotic, so a conventional web app framework should suffice. Koa is the successor to Express.js, which would probably also meet the needs of the project, but is outdated.
+> **Why Koa**: The authentication API is pretty unexotic, so a conventional web app framework should suffice. Koa is the successor to Express.js, which would probably also meet the needs of the project, but is outdated.
 
 > [!NOTE]
 > **Why NGINX**: NGINX is a tried-and-true solution for managing high traffic load to web servers. The request load management needs of Passway are not particularly unique.
@@ -93,6 +93,7 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 ##### Data management component
 
 - User account information and metadata is stored in PostGres
+  - This PostGres DB also contains tables that associate user accounts to user content objects
 - User content is stored in [MinIO](https://min.io/)
 	- The data storage back end should be treated as an implementation detail. There should be a common interface that allows users to swap MinIO for another data store such as S3 or MongoDB
 	- Stores both metadata on individual users (such as their username and public key) and their application data
@@ -109,7 +110,7 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 > **Why PostGres**: User account CRUD operations are likely to be most straightforward with a relational database, and PostGres seems to be as good of an option as any.
 
 > [!NOTE]
-> **Why MinIO**: The user content that Passway stores will be encrypted before it reaches the server. This reduces the server to being little more than a dumb data store for which [object storage](https://cloud.google.com/learn/what-is-object-storage) seems like a good fit. MinIO also supports [streamed uploads](https://min.io/docs/minio/linux/developers/javascript/API.html#putObject), which is necessary for managing memory usage.
+> **Why MinIO**: The user content that Passway stores will be encrypted before it reaches the server. This reduces the server to being little more than a dumb data store for which [object storage](https://cloud.google.com/learn/what-is-object-storage) seems like a good fit. MinIO also supports [streamed uploads](https://min.io/docs/minio/linux/developers/javascript/API.html#putObject), which is necessary for managing memory usage. MinIO is also S3-compatible in case users would prefer to use that instead.
 
 ### Core user flows
 
