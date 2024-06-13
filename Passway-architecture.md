@@ -64,7 +64,7 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 
 #### Design
 
-![System design diagram](https://github.com/passway-project/passway/assets/366330/95ba41b8-eab2-44b2-a603-3195ba028a5f)
+![System design diagram](https://github.com/passway-project/passway/assets/366330/af9cd726-49e2-423f-babf-0e7d0456983f)
 
 ##### Authentication component
 
@@ -109,7 +109,7 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 > **Why PostGres**: User account CRUD operations are likely to be most straightforward with a relational database, and PostGres seems to be as good of an option as any.
 
 > [!NOTE]
-> **Why MinIO**: The user content that Passway stores will be encrypted before it reaches the server. This reduces the server to being little more than a dumb data store for which [object storage](https://cloud.google.com/learn/what-is-object-storage) seems like a good fit. MinIO also supports [streamed uploads](https://min.io/docs/minio/linux/developers/javascript/API.html#putObject), which is necessary for managing memory usage. MinIO is also S3-compatible in case users would prefer to use that instead.
+> **Why MinIO**: The user content that Passway stores will be encrypted before it reaches the server. This reduces the server to being little more than a dumb data store for which [object storage](https://cloud.google.com/learn/what-is-object-storage) seems like a good fit. MinIO also supports [streamed uploads](https://min.io/docs/minio/linux/developers/javascript/API.html#putObject), which is necessary for managing memory usage. MinIO is also S3-compatible, so it should also work nicely with [tus's S3/Node adapter](https://github.com/tus/tus-node-server/tree/main/packages/s3-store).
 
 ### Core user flows
 
