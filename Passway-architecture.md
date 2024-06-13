@@ -37,13 +37,17 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 - Provides a Web Component that implements authentication UI
     - Future goal: Support headless authentication so consumers can implement their own authentication UI
 - Leverages [@simplewebauthn/browser](https://simplewebauthn.dev/docs/packages/browser) for WebAuthn operations
-- Clients maintain a WebSocket connection to the server for user data operations
+- Leverages [tus](https://tus.io/) for streamed content upload
 - Unencrypted user data is never transmitted from the client
+
+> [!NOTE]
+> **Why tus**: [tus](https://tus.io/) appears to provide a clean abstraction for streaming data from a client to server. Data must be streamed to avoid loading large content data objects in client memory and keep resource usage low.
 
 ##### Data upload
 
 - Encrypts each data chunk with user's public key before sending it to the server
 - For large data uploads, chunks are stored to IndexedDB prior to uploading when it is available (this avoids loading the entire content in memory)
+- tus is used to transfer data to the server
 
 ##### Data download
 
@@ -77,20 +81,13 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 > [!NOTE]
 > **Why NGINX**: NGINX is a tried-and-true solution for managing high traffic load to web servers. The request load management needs of Passway are not particularly unique.
 
-##### Data transfer component
-
-- Exposes a WebSocket interface (via [Socket.io](https://socket.io/) for clients to connect to
-- Encrypted user data is streamed to and from the server via WebSocket connection
-- Smaller content (< 1MB) is cached in a write-through Valkey layer
-    - This is a performance optimization that can be deferred to a later iteration
-- Socket connections that do not provide a valid user ID + session token are rejected and closed
-- Socket connection concurrency is limited by a configurable number (a good default could be 50)
-
-> [!NOTE]
-> **Why Socket.io**: Socket.io is semi-standard WebSocket solution for servers. It seems like a good option to start with, but we may look to alternatives if limitations are discovered.
-
 > [!NOTE]
 > **Why Valkey**: Valkey is the open source successor to Redis. Redis would also work well, but [its license terms](https://redis.io/legal/licenses/) are not a good fit for Passway.
+
+##### Data transfer component
+
+- Uses [tus-node-server](https://github.com/tus/tus-node-server) to receive content upload streams and pipe them to MinIO data storage
+- Authenticates requests by comparing `Authorization` header to what's available in the Authentication system's session store
 
 ##### Data management component
 
@@ -207,117 +204,63 @@ DELETE /v1/credential/:credentialId/delete
 
 #### Content retrieval
 
-This is done via an established WebSocket connection.
+Route:
 
-Message payload:
-
-```js
-{
-    "operation": "DATA_REQUEST",
-    "user-id": "<some user ID>",
-    "content-key": "<some content key>",
-    "token": "<session token>"
-}
+```
+GET /v1/content/:userId/:contentKey
 ```
 
-If the request is valid, the server would then send partial chunks of content data via sequential WebSocket frames that look like:
+Headers:
 
-```js
-{
-    "operation": "DATA_RESPONSE",
-    "error": null,
-    "user-id": "<some user ID>",
-    "content-key": "<some content key>",
-    "data-chunk-index" 0, // Or whatever the index of the chunk is
-    "data-chunk-length": 1024, // Or however many data chunks there are
-    "data-chunk": "<encrypted chunk of data>"
-}
+```
+Authorization: "<session token>"
 ```
 
-If the request is invalid:
-
-```js
-{
-    "operation": "DATA_RESPONSE",
-    "error": {
-        "code": 1, // Or whatever the error code integer is
-        "message": "Invalid authentication" // Or whatever the error message is
-    },
-    "user-id": "<some user ID>",
-    "content-key": "<some content key>"
-}
-```
+If the request is valid, the server would then respond with an HTTP `200` response along with the encrypted content as binary data. If the request is invalid, the server would respond with the appropriate [HTTP status code](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status) and error message.
 
 #### Content uploading
 
-This is done via an established WebSocket connection.
+This is done via [tus-js-client](https://github.com/tus/tus-js-client).
 
-Message payload:
+Route:
 
-```js
-{
-    "operation": "DATA_WRITE",
-    "user-id": "<some user ID>",
-    "content-key": "<some content key>",
-    "token": "<session token>",
-    "content-key": "<some content key>",
-    "data-chunk-index" 0, // Or whatever the index of the chunk is
-    "data-chunk-length": 1024, // Or however many data chunks there are
-    "data-chunk": "<encrypted chunk of data>",
-    "error": null
-}
+```
+POST /v1/content/:userId/:contentKey
 ```
 
-Upon successful receipt of a chunk, the server would respond with the following success message:
+Headers:
 
-```js
-{
-    "operation": "DATA_RECEIVED",
-    "complete": false, // Will be true for the final chunk
-    "user-id": "<some user ID>",
-    "content-key": "<some content key>",
-    "data-chunk-index" 0, // Or whatever the index of the chunk is
-    "data-chunk-length": 1024, // Or however many data chunks there are
-    "error": null
-}
 ```
+Authorization: "<session token>"
+```
+
+The request payload is the encrypted content as binary data. **The specific details and behavior of this API may change as a result of tus implementation details and requirements.**
 
 #### User data retrieval
 
-This is done via an established WebSocket connection.
+Route:
 
-Message payload:
-
-```js
-{
-    "operation": "USER_DATA_REQUEST",
-    "user-id": "<some user ID>"
-}
+```
+GET /v1/user/:userId
 ```
 
-Response if user exists:
+Headers:
+
+```
+Authorization: "<session token>"
+```
+
+`200` response if user exists:
 
 ```js
 {
-    "operation": "USER_DATA_RESPONSE",
     "user-id": "<some user ID>",
     "error": null,
     "publicKey": "<public key for user-id>"
 }
 ```
 
-Response if user does not exists:
-
-```js
-{
-    "operation": "USER_DATA_RESPONSE",
-    "user-id": "<some user ID>",
-    "error": {
-        "code": 1, // Or whatever the error code integer is
-        "message": "User not found" // Or whatever the error message is
-    }
-}
-```
+Or an error with a message and appropriate HTTP status.
 
 ### Data sharing
 
@@ -348,3 +291,4 @@ Assuming User A wants to share data with User B:
 - https://simplewebauthn.dev/
     - https://simplewebauthn.dev/docs/packages/browser
     - https://simplewebauthn.dev/docs/packages/server
+- https://tus.io/
