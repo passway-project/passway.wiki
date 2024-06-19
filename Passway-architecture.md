@@ -18,6 +18,43 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 - Can be run on a laptop for local development
 - Can be deployed in a data center and horizontally scaled out
 
+### Registration and authentication strategy
+
+Registration and authentication will be based on an unorthodox use of WebAuthn. WebAuthn is meant for authenticating with server-based web services via passkeys (implemented with public/private key cryptography). Though effective, this does not meet Passway's needs because the passkey's private key is not accessible to application code. To work around this, the public/private key pair will be generated on the client, encrypted, and then stored on the server for later retrieval by the client.
+
+#### Registration
+
+1. User initiates registration ceremony and provides their desired user name
+2. User name and a client-side generated random ID string are provided to [`navigator.credentials.create()`](https://developer.mozilla.org/en-US/docs/Web/API/CredentialsContainer/create) as [`publicKey`](https://developer.mozilla.org/en-US/docs/Web/API/CredentialsContainer/create#publickey). The user will be prompted to authenticate (typically via a biometric device) and the passkey will then be created.
+3. The user will then be prompted to "log in" for the first time by re-authenticating (typically via a biometric device). This will call [`navigator.credentials.get()`](https://developer.mozilla.org/en-US/docs/Web/API/CredentialsContainer/get) and result in a [`PublicKeyCredential`](https://developer.mozilla.org/en-US/docs/Web/API/PublicKeyCredential) that contains a [`AuthenticatorAssertionResponse`](https://developer.mozilla.org/en-US/docs/Web/API/AuthenticatorAssertionResponse).
+    - [`PublicKeyCredential.id`](https://developer.mozilla.org/en-US/docs/Web/API/PublicKeyCredential/id) (`id` for short) is treated as a user ID to identify the client to the server
+	- [`AuthenticatorAssertionResponse.userHandle`](https://developer.mozilla.org/en-US/docs/Web/API/AuthenticatorAssertionResponse/userHandle) (`userHandle` for short) is treated as an encryption/decryption key. It **must never** be sent to the server.
+	- Note: `id` and `userHandle` are only available in the `navigator.credentials.get()` response and not `navigator.credentials.create()`, thus necessitating the user to re-authenticate
+4. The client generates a public/private key and encrypts it with `userHandle` as the key
+5. The client sends a registration POST request to the server with the `id`, the encrypted public key, and unencrypted public key in the payload
+	- The server will store the encrypted public key and unencrypted public key
+6. If successful, the server will generate a random challenge string and encrypt it with the unencrypted public key
+7. The server will respond with a `200` status code with the encrypted challenge string in the payload
+8. The client will attempt to decrypt the encrypted challenge string with its private key and send it back to the server
+9. The server will verify that the decrypted challenge string matches what it generated
+10. If successful, the server will generate a session token and return it to the client in a `200` response
+
+> [!NOTE]
+> **Why `userHandle` as the encryption key**: Though counterintuitive semantically, application code has influence over the size of `userHandle` data but not the size of `id`. Bigger is better when it comes to encryption keys, so that is what's used to secure data before sending it to the server. 
+> 
+> `id` and `userHandle` are the only stable strings that are stored with the passkey, so a more semantically sensible property of the passkey cannot be used for identification and decryption purposes.
+
+#### Authentication
+
+1. User initiates an authentication ceremony and provides their user name
+2. User name is provided to [`navigator.credentials.get()`](https://developer.mozilla.org/en-US/docs/Web/API/CredentialsContainer/get), prompting the user to provide biometric identitfication. If successful, this will result in a [`PublicKeyCredential`](https://developer.mozilla.org/en-US/docs/Web/API/PublicKeyCredential) that contains a [`AuthenticatorAssertionResponse`](https://developer.mozilla.org/en-US/docs/Web/API/AuthenticatorAssertionResponse).
+    - [`PublicKeyCredential.id`](https://developer.mozilla.org/en-US/docs/Web/API/PublicKeyCredential/id) (`id` for short) is treated as a user ID to identify the client to the server
+	- [`AuthenticatorAssertionResponse.userHandle`](https://developer.mozilla.org/en-US/docs/Web/API/AuthenticatorAssertionResponse/userHandle) (`userHandle` for short) is treated as an encryption/decryption key. It **must never** be sent to the server.
+3. The client sends a GET authentication request with the user `id` as the `X-Passway-User-Id` header
+4. The server looks up the encrypted private key and decrypted public key data associated with `id`. If found, the server generates a random challenge string and encrypts it with the decrypted public key. The server returns the encrypted private key, decrypted public key, and encrypted challenge string in a `200` response.
+5. The client decrypts the encrypted private key data with the local `userHandle` as the key and returns the result to the server
+6. If the decrypted challenge string matches what the server generated, the server creates a session token and returns it to the client
+
 ### Client overview
 
 #### Requirements
@@ -64,9 +101,11 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 
 #### Design
 
+##### System architecture
+
 ![System design diagram](https://github.com/passway-project/passway/assets/366330/af9cd726-49e2-423f-babf-0e7d0456983f)
 
-##### Authentication component
+###### Authentication component
 
 - Node-based application for passkey registration and authentication
     - Implemented as serverless API with [Koa](https://koajs.com/) or similar
@@ -84,12 +123,12 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 > [!NOTE]
 > **Why Valkey**: Valkey is the open source successor to Redis. Redis would also work well, but [its license terms](https://redis.io/legal/licenses/) are not a good fit for Passway.
 
-##### Data transfer component
+###### Data transfer component
 
 - Uses [tus-node-server](https://github.com/tus/tus-node-server) to receive content upload streams and pipe them to MinIO data storage
 - Authenticates requests by comparing `Authorization` header to what's available in the Authentication system's session store
 
-##### Data management component
+###### Data management component
 
 - User account information and metadata is stored in PostGres
   - This PostGres DB also contains tables that associate user accounts to user content objects
@@ -110,47 +149,6 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 
 > [!NOTE]
 > **Why MinIO**: The user content that Passway stores will be encrypted before it reaches the server. This reduces the server to being little more than a dumb data store for which [object storage](https://cloud.google.com/learn/what-is-object-storage) seems like a good fit. MinIO also supports [streamed uploads](https://min.io/docs/minio/linux/developers/javascript/API.html#putObject), which is necessary for managing memory usage. MinIO is also S3-compatible, so it should also work nicely with [tus's S3/Node adapter](https://github.com/tus/tus-node-server/tree/main/packages/s3-store).
-
-### Core user flows
-
-#### Registration
-
-> [Reference implementation](https://webauthn.io/)
-
-1.  Retrieve username from user
-2.  Get registration configuration data from the server
-    - [Client-side trigger](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/templates/homepage/sections/webauthn_form.html#L503-L548)
-    - [Server-side API handler](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/views/authentication_options.py#L13-L44)
-3.  If the specified username is already taken, return an error and abort
-4.  If the specified username is not already taken:
-    1.  Create passkey
-        - [Application handler](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/templates/homepage/sections/webauthn_form.html#L549-L555)
-        - [Library implementation](https://github.com/MasterKale/SimpleWebAuthn/blob/a169def3c663cb671cdc6bc6e00a4993944a61ae/packages/browser/src/methods/startRegistration.ts#L16-L117)
-    2.  [Send passkey to the server](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/templates/homepage/sections/webauthn_form.html#L557-L568)
-    3.  [Register passkey on the server](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/views/registration_verification.py#L14-L68)
-        - [Store credentials in DB](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/services/credential.py#L26-L63)
-
-#### Authentication
-
-1.  Retrieve username from user
-2.  Get registration configuration data from the server
-    - [Client-side trigger](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/templates/homepage/sections/webauthn_form.html#L578-L597)
-    - [Server-side API handler](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/views/authentication_options.py#L13-L44)
-3.  If the specified username does not exist, return an error and abort
-4.  If the specified username does exist:
-    1.  Retrieve passkey from WebAuthn
-        - [Application handler](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/templates/homepage/sections/webauthn_form.html#L598-L609)
-        - [Library implementation](https://github.com/MasterKale/SimpleWebAuthn/blob/a169def3c663cb671cdc6bc6e00a4993944a61ae/packages/browser/src/methods/startAuthentication.ts#L16-L117)
-    2.  [Send passkey to the server](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/templates/homepage/sections/webauthn_form.html#L611-L630)
-    3.  [Validate username and passkey](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/views/authentication_verification.py#L12-L47)
-        - If username and passkey combination are not valid, return an error and abort
-    4.  [Log the user in](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/views/authentication_verification.py#L49-L51)
-    5.  [Create a new session cookie](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/services/session.py#L14-L18)
-
-#### Logout
-
-1.  [Handle log out request](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/views/logout.py#L6-L9)
-2.  [Delete session cookie](https://github.com/duo-labs/webauthn.io/blob/3f2ea0e1072b655418f20c54dfd5b6a7cddd65da/_app/homepage/services/session.py#L20-L24)
 
 ### Authentication UI
 
@@ -174,32 +172,89 @@ Here's the registration flow for Chromium (with no third-party password manager 
 
 ### Client-server interaction data contract
 
+#### Registration
+
+Route:
+
+```
+POST /v1/user
+```
+
+Headers:
+
+```
+X-Passway-User-Id: "<user ID>"
+```
+
+Payload:
+
+```js
+{
+	"publicKey": "<unencrypted public key>",
+	"privateKey": "<encrypted private key>",
+}
+```
+
+Response:
+
+```js
+{
+	"challenge": "<encrypted challenge string>"
+}
+```
+
 #### Authentication
 
-This is the REST API flow described in "Core user flows."
-
-Get authentication options to configure client passkeys with:
+Route:
 
 ```
-POST /v1/authentication/options
+GET /v1/user
 ```
 
-Verify the response from a WebAuthn registration ceremony:
+Headers:
 
 ```
-POST /v1/registration/verification
+X-Passway-User-Id: "<user ID>"
 ```
 
-Verify the response from a WebAuthn authentication ceremony:
+Response:
+
+```js
+{
+	"challenge": "<encrypted challenge string>",
+	"publicKey": "<unencrypted public key>",
+	"privateKey": "<encrypted private key>",
+}
+```
+
+-----------------------
+
+Route:
 
 ```
-POST /v1/authencation/verification
+POST /v1/authenticate
 ```
 
-Delete passkey on the server:
+Headers:
 
 ```
-DELETE /v1/credential/:credentialId/delete
+X-Passway-User-Id: "<user ID>"
+```
+
+Payload:
+
+```js
+{
+	"challenge": "<unencrypted challenge string>",
+}
+```
+
+Response:
+
+```js
+{
+	"token": "<session token>"
+}
 ```
 
 #### Content retrieval
@@ -207,13 +262,14 @@ DELETE /v1/credential/:credentialId/delete
 Route:
 
 ```
-GET /v1/content/:userId/:contentKey
+GET /v1/content/:contentKey
 ```
 
 Headers:
 
 ```
 Authorization: "<session token>"
+X-Passway-User-Id: "<user ID>"
 ```
 
 If the request is valid, the server would then respond with an HTTP `200` response along with the encrypted content as binary data. If the request is invalid, the server would respond with the appropriate [HTTP status code](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status) and error message.
@@ -225,13 +281,14 @@ This is done via [tus-js-client](https://github.com/tus/tus-js-client).
 Route:
 
 ```
-POST /v1/content/:userId/:contentKey
+POST /v1/content/:contentKey
 ```
 
 Headers:
 
 ```
 Authorization: "<session token>"
+X-Passway-User-Id: "<user ID>"
 ```
 
 The request payload is the encrypted content as binary data. **The specific details and behavior of this API may change as a result of tus implementation details and requirements.**
@@ -241,13 +298,14 @@ The request payload is the encrypted content as binary data. **The specific deta
 Route:
 
 ```
-GET /v1/user/:userId
+GET /v1/user
 ```
 
 Headers:
 
 ```
 Authorization: "<session token>"
+X-Passway-User-Id: "<user ID>"
 ```
 
 `200` response if user exists:
