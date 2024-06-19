@@ -44,8 +44,7 @@ Registration and authentication will be based on an unorthodox use of WebAuthn. 
 > 
 > `id` and `userHandle` are the only stable strings that are stored with the passkey, so a more semantically sensible property of the passkey cannot be used for identification and decryption purposes.
 
-![Registration flow diagram](https://github.com/passway-project/passway/assets/366330/5372293f-e552-4380-8f1a-60c6b84cfce1)
-
+![Registration flow diagram](https://github.com/passway-project/passway/assets/366330/f58f5d56-f84f-41ed-9ce9-969b54b7256a)
 
 #### Authentication
 
