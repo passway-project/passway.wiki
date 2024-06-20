@@ -43,6 +43,10 @@ Registration and authentication will be based on an unorthodox use of WebAuthn. 
 > **Why `userHandle` as the encryption key**: Though counterintuitive semantically, application code has influence over the size of `userHandle` data but not the size of `id`. Bigger is better when it comes to encryption keys, so that is what's used to secure data before sending it to the server. 
 > 
 > `id` and `userHandle` are the only stable strings that are stored with the passkey, so a more semantically sensible property of the passkey cannot be used for identification and decryption purposes.
+>
+> It should be safe to depend on these properties as Passway uses them, as they are a part of W3C specifications:
+>   - https://w3c.github.io/webauthn/#ref-for-dom-credential-id
+>   - https://w3c.github.io/webauthn/#dom-authenticatorassertionresponse-userhandle
 
 ![Registration flow diagram](https://github.com/passway-project/passway/assets/366330/f58f5d56-f84f-41ed-9ce9-969b54b7256a)
 
@@ -347,10 +351,3 @@ Assuming User A wants to share data with User B:
 - User loses access to passkey
     - User's access to their data is lost
     - Data may be evicted after being stale for a configurable period of time
-
-## Resources
-
-- https://simplewebauthn.dev/
-    - https://simplewebauthn.dev/docs/packages/browser
-    - https://simplewebauthn.dev/docs/packages/server
-- https://tus.io/
