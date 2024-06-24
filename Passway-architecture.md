@@ -111,19 +111,18 @@ Registration and authentication will be based on an unorthodox use of WebAuthn. 
 
 ##### System architecture
 
-![System design diagram](https://github.com/passway-project/passway/assets/366330/af9cd726-49e2-423f-babf-0e7d0456983f)
+![System design diagram](https://github.com/passway-project/passway/assets/366330/ea4ac0df-9537-44eb-88b5-566c486c96f3)
 
 ###### Authentication component
 
 - Node-based application for passkey registration and authentication
-    - Implemented as serverless API with [Koa](https://koajs.com/) or similar
-    - Leverages [@simplewebauthn/server](https://simplewebauthn.dev/docs/packages/server) for WebAuthn operations
+    - Implemented as an API with [Fastify](https://fastify.dev/)
     - Stores session data in a [Valkey](https://valkey.io/) data store that can be accessed by other back end components
 - Set up behind NGINX + [modsecurity](https://github.com/owasp-modsecurity/ModSecurity-nginx) to guard against DDoS attacks
-- Stores user data (such as username and public key) in the data management component (outlined below)
+- Stores user data (such as passkey ID) in the data management component (outlined below)
 
 > [!NOTE]
-> **Why Koa**: The authentication API is pretty unexotic, so a conventional web app framework should suffice. Koa is the successor to Express.js, which would probably also meet the needs of the project, but is outdated.
+> **Why Fastify**: The authentication API is pretty unexotic, so a conventional web app framework should suffice. Fastify has particularly good support for [Swagger](https://swagger.io), which is a helpful addition to an API such as this. 
 
 > [!NOTE]
 > **Why NGINX**: NGINX is a tried-and-true solution for managing high traffic load to web servers. The request load management needs of Passway are not particularly unique.
