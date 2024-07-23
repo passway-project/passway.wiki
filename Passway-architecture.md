@@ -111,7 +111,7 @@ Registration and authentication will be based on an unorthodox use of WebAuthn. 
 
 ##### System architecture
 
-![System design diagram](https://github.com/passway-project/passway/assets/366330/ea4ac0df-9537-44eb-88b5-566c486c96f3)
+![System design diagram](https://github.com/user-attachments/assets/04271319-eb22-4501-a1fa-e5115014a62b)
 
 ###### Authentication component
 
