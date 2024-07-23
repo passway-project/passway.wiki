@@ -1,8 +1,10 @@
-Status: 💡 Seeking feedback ([please leave it here](https://github.com/passway-project/passway/discussions/2))
+Status: 
+- 💡 Seeking feedback ([please leave it here](https://github.com/passway-project/passway/discussions/2))
+- 💻️ In development
 
 # Passway
 
-Passway enables anonymous and secure user authentication and cloud storage. It is meant to be a hosted web service that apps can integrate with. The direct users of Passway are app developers who want provide anonymous authentication and cloud-based data storage to their users. The users of those apps are Passway's downstream users.
+Passway provides anonymous, secure user authentication and end-to-end encrypted cloud storage. It is meant to be a hosted web service that apps can integrate with. The Direct Users of Passway are app developers who want to build anonymous authentication and end-to-end encrypted cloud-based data storage into their projects. The users of those apps are Passway's Downstream Users.
 
 ## High level architecture goals
 
@@ -19,7 +21,7 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 
 ### Registration and authentication strategy
 
-Registration and authentication will be based on an unorthodox use of WebAuthn. WebAuthn is meant for authenticating with server-based web services via passkeys (implemented with public/private key cryptography). Though effective, this does not meet Passway's needs because the passkey's private key is not accessible to application code. To work around this, the public/private key pair will be generated on the client, encrypted, and then stored on the server for later retrieval by the client.
+Registration and authentication will be based on an unorthodox use of WebAuthn. WebAuthn is meant for authenticating with server-based web services via passkeys (implemented with public/private key cryptography). Though effective, this does not meet Passway's needs because the passkey's private key is not accessible to application code to encrypt data with. To work around this, an [ECDSA signature keys](https://en.wikipedia.org/wiki/Elliptic_Curve_Digital_Signature_Algorithm) and an [AES encryption key](https://en.wikipedia.org/wiki/Advanced_Encryption_Standard) will be generated on the client, collectively [wrapped](https://cloud.google.com/kms/docs/key-wrapping) with AES, and then stored on the server for later retrieval and decryption by a client.
 
 #### Registration
 
@@ -27,11 +29,11 @@ Registration and authentication will be based on an unorthodox use of WebAuthn. 
 2. User name and a client-side generated random ID string are provided to [`navigator.credentials.create()`](https://developer.mozilla.org/en-US/docs/Web/API/CredentialsContainer/create) as [`publicKey`](https://developer.mozilla.org/en-US/docs/Web/API/CredentialsContainer/create#publickey). The user will be prompted to authenticate (typically via a biometric device) and the passkey will then be created.
 3. The user will then be prompted to "log in" for the first time by re-authenticating (typically via a biometric device). This will call [`navigator.credentials.get()`](https://developer.mozilla.org/en-US/docs/Web/API/CredentialsContainer/get) and result in a [`PublicKeyCredential`](https://developer.mozilla.org/en-US/docs/Web/API/PublicKeyCredential) that contains a [`AuthenticatorAssertionResponse`](https://developer.mozilla.org/en-US/docs/Web/API/AuthenticatorAssertionResponse).
     - [`PublicKeyCredential.id`](https://developer.mozilla.org/en-US/docs/Web/API/PublicKeyCredential/id) (`id` for short) is treated as a user ID to identify the client to the server
-	- [`AuthenticatorAssertionResponse.userHandle`](https://developer.mozilla.org/en-US/docs/Web/API/AuthenticatorAssertionResponse/userHandle) (`userHandle` for short) is treated as an encryption/decryption key. It **must never** be sent to the server.
+	- [`AuthenticatorAssertionResponse.userHandle`](https://developer.mozilla.org/en-US/docs/Web/API/AuthenticatorAssertionResponse/userHandle) (`userHandle` for short) is treated as a secret key. It **must never** be sent to the server.
 	- Note: `id` and `userHandle` are only available in the `navigator.credentials.get()` response and not `navigator.credentials.create()`, thus necessitating the user to re-authenticate
-4. The client generates a public/private key and encrypts it with `userHandle` as the key
-5. The client sends a registration PUT request to the server with the `id`, the encrypted encryption/signature keys, and unencrypted public signature key in the payload
-	- The server will store the encrypted public key and unencrypted public key
+4. The client generates an ECDSA signature key pair and an AES encryption key. These keys are then wrapped with `userHandle` as the AES secret key, and client-generated salt and initialization vector
+5. The client sends a `PUT /api/v1/user` request to the server with the `id`, the wrapped keys, and unencrypted public signature key in the payload
+	- The server will store the public key, salt, initialization vector, and wrapped keys
 
 > [!NOTE]
 > **Why `userHandle` as the encryption key**: Though counterintuitive semantically, application code has influence over the size of `userHandle` data but not the size of `id`. Bigger is better when it comes to encryption keys, so that is what's used to secure data before sending it to the server. 
@@ -50,10 +52,10 @@ Registration and authentication will be based on an unorthodox use of WebAuthn. 
 2. User name is provided to [`navigator.credentials.get()`](https://developer.mozilla.org/en-US/docs/Web/API/CredentialsContainer/get), prompting the user to provide biometric identification. If successful, this will result in a [`PublicKeyCredential`](https://developer.mozilla.org/en-US/docs/Web/API/PublicKeyCredential) that contains a [`AuthenticatorAssertionResponse`](https://developer.mozilla.org/en-US/docs/Web/API/AuthenticatorAssertionResponse).
     - [`PublicKeyCredential.id`](https://developer.mozilla.org/en-US/docs/Web/API/PublicKeyCredential/id) (`id` for short) is treated as a user ID to identify the client to the server
 	- [`AuthenticatorAssertionResponse.userHandle`](https://developer.mozilla.org/en-US/docs/Web/API/AuthenticatorAssertionResponse/userHandle) (`userHandle` for short) is treated as an encryption/decryption key. It **must never** be sent to the server.
-3. The client sends a `GET /api/v1/user` request with the user `id` as the `x-passway-id` header. If an user record is found, its metadata (including encrypted keys, encryption salt and initialization vector) is returned to the user in a 200 response.
-3. The client decrypts the keys with the passkey `userHandle` to reveal the private signature key
+3. The client sends a `GET /api/v1/user` request with the user `id` as the `x-passway-id` header. If a user record is found, its metadata (including wrapped keys, encryption salt and initialization vector) is returned to the user in a 200 response.
+3. The client unwraps the keys with the passkey `userHandle`, salt, and initialization vector to reveal the private signature key
 3. The client sends a `GET /api/v1/session` request with the user `id` as the `x-passway-id` header and a private key-signed version of a shared message between the client and server as the `x-passway-signature` header
-4. The server looks up the user data associated with `id`. If found, the server validates the signed message with the public key and, creates a session cookie, and returns a `200` response.
+4. The server looks up the user data associated with `id`. If found, the server validates the signed message with the public key, creates a session cookie, and returns a `200` response
 
 ![Authentication flow diagram](https://github.com/user-attachments/assets/fdb37711-9e90-45e0-8054-b6f23a946b45)
 
@@ -73,11 +75,9 @@ Registration and authentication will be based on an unorthodox use of WebAuthn. 
 #### Design
 
 - TypeScript-based SDK that gets installed into integrating client apps
-- Provides a Web Component that implements authentication UI
-    - Future goal: Support headless authentication so consumers can implement their own authentication UI
-- Leverages [@simplewebauthn/browser](https://simplewebauthn.dev/docs/packages/browser) for WebAuthn operations
+- Provides an API for interacting with a Passway server
 - Leverages [tus](https://tus.io/) for streamed content upload
-- Unencrypted user data is never transmitted from the client
+- Unencrypted user data is **never** transmitted from the client
 
 > [!NOTE]
 > **Why tus**: [tus](https://tus.io/) appears to provide a clean abstraction for streaming data from a client to server. Data must be streamed to avoid loading large content data objects in client memory and keep resource usage low.
@@ -90,7 +90,7 @@ Registration and authentication will be based on an unorthodox use of WebAuthn. 
 
 ##### Data download
 
-- Decrypts each data chunk with the user's private key as they are received from the server
+- Decrypts each data chunk with the user's encryption key as they are received from the server
 - Chunks are cached to IndexedDB when it is available (this avoids storing the entire content in memory)
 
 ### Server overview
