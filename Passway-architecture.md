@@ -60,7 +60,7 @@ Registration and authentication will be based on an unorthodox use of WebAuthn. 
 5. The client decrypts the encrypted private key data with the local `userHandle` as the key and returns the result to the server
 6. If the decrypted challenge string matches what the server generated, the server creates a session token and returns it to the client
 
-![Authentication flow diagram](https://github.com/passway-project/passway/assets/366330/71e395a4-8113-4e92-9d60-69b68ca9959d)
+![Authentication flow diagram](https://github.com/user-attachments/assets/fdb37711-9e90-45e0-8054-b6f23a946b45)
 
 ### Client overview
 
