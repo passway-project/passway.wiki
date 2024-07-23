@@ -30,13 +30,8 @@ Registration and authentication will be based on an unorthodox use of WebAuthn. 
 	- [`AuthenticatorAssertionResponse.userHandle`](https://developer.mozilla.org/en-US/docs/Web/API/AuthenticatorAssertionResponse/userHandle) (`userHandle` for short) is treated as an encryption/decryption key. It **must never** be sent to the server.
 	- Note: `id` and `userHandle` are only available in the `navigator.credentials.get()` response and not `navigator.credentials.create()`, thus necessitating the user to re-authenticate
 4. The client generates a public/private key and encrypts it with `userHandle` as the key
-5. The client sends a registration POST request to the server with the `id`, the encrypted public key, and unencrypted public key in the payload
+5. The client sends a registration PUT request to the server with the `id`, the encrypted encryption/signature keys, and unencrypted public signature key in the payload
 	- The server will store the encrypted public key and unencrypted public key
-6. If successful, the server will generate a random challenge string and encrypt it with the unencrypted public key
-7. The server will respond with a `200` status code with the encrypted challenge string in the payload
-8. The client will attempt to decrypt the encrypted challenge string with its private key and send it back to the server
-9. The server will verify that the decrypted challenge string matches what it generated
-10. If successful, the server will generate a session token and return it to the client in a `200` response
 
 > [!NOTE]
 > **Why `userHandle` as the encryption key**: Though counterintuitive semantically, application code has influence over the size of `userHandle` data but not the size of `id`. Bigger is better when it comes to encryption keys, so that is what's used to secure data before sending it to the server. 
@@ -52,13 +47,13 @@ Registration and authentication will be based on an unorthodox use of WebAuthn. 
 #### Authentication
 
 1. User initiates an authentication ceremony and provides their user name
-2. User name is provided to [`navigator.credentials.get()`](https://developer.mozilla.org/en-US/docs/Web/API/CredentialsContainer/get), prompting the user to provide biometric identitfication. If successful, this will result in a [`PublicKeyCredential`](https://developer.mozilla.org/en-US/docs/Web/API/PublicKeyCredential) that contains a [`AuthenticatorAssertionResponse`](https://developer.mozilla.org/en-US/docs/Web/API/AuthenticatorAssertionResponse).
+2. User name is provided to [`navigator.credentials.get()`](https://developer.mozilla.org/en-US/docs/Web/API/CredentialsContainer/get), prompting the user to provide biometric identification. If successful, this will result in a [`PublicKeyCredential`](https://developer.mozilla.org/en-US/docs/Web/API/PublicKeyCredential) that contains a [`AuthenticatorAssertionResponse`](https://developer.mozilla.org/en-US/docs/Web/API/AuthenticatorAssertionResponse).
     - [`PublicKeyCredential.id`](https://developer.mozilla.org/en-US/docs/Web/API/PublicKeyCredential/id) (`id` for short) is treated as a user ID to identify the client to the server
 	- [`AuthenticatorAssertionResponse.userHandle`](https://developer.mozilla.org/en-US/docs/Web/API/AuthenticatorAssertionResponse/userHandle) (`userHandle` for short) is treated as an encryption/decryption key. It **must never** be sent to the server.
-3. The client sends a GET authentication request with the user `id` as the `X-Passway-User-Id` header
-4. The server looks up the encrypted private key and decrypted public key data associated with `id`. If found, the server generates a random challenge string and encrypts it with the decrypted public key. The server returns the encrypted private key, decrypted public key, and encrypted challenge string in a `200` response.
-5. The client decrypts the encrypted private key data with the local `userHandle` as the key and returns the result to the server
-6. If the decrypted challenge string matches what the server generated, the server creates a session token and returns it to the client
+3. The client sends a `GET /api/v1/user` request with the user `id` as the `x-passway-id` header. If an user record is found, its metadata (including encrypted keys, encryption salt and initialization vector) is returned to the user in a 200 response.
+3. The client decrypts the keys with the passkey `userHandle` to reveal the private signature key
+3. The client sends a `GET /api/v1/session` request with the user `id` as the `x-passway-id` header and a private key-signed version of a shared message between the client and server as the `x-passway-signature` header
+4. The server looks up the user data associated with `id`. If found, the server validates the signed message with the public key and, creates a session cookie, and returns a `200` response.
 
 ![Authentication flow diagram](https://github.com/user-attachments/assets/fdb37711-9e90-45e0-8054-b6f23a946b45)
 
