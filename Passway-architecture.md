@@ -7,8 +7,7 @@ Passway enables anonymous and secure user authentication and cloud storage. It i
 ## High level architecture goals
 
 - All code is open source
-    - Client code: GPL
-    - Server code: [BUSL](https://fossa.com/blog/business-source-license-requirements-provisions-history/)
+    - License: [FSL (MIT)](https://fsl.software/)
 - All data transfer is end-to-end encrypted
     - Unencrypted data is never transmitted from clients
         - Exception: Functionally necessary, non-sensitive metadata will be transmitted from client to server unencrypted
