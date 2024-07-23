@@ -47,7 +47,7 @@ Registration and authentication will be based on an unorthodox use of WebAuthn. 
 >   - https://w3c.github.io/webauthn/#ref-for-dom-credential-id
 >   - https://w3c.github.io/webauthn/#dom-authenticatorassertionresponse-userhandle
 
-![Registration flow diagram](https://github.com/passway-project/passway/assets/366330/f58f5d56-f84f-41ed-9ce9-969b54b7256a)
+![Registration flow diagram](https://github.com/user-attachments/assets/501d7329-4d3b-487b-bacd-14c63ce0fdb8)
 
 #### Authentication
 
