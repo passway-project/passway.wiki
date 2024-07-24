@@ -124,17 +124,17 @@ Registration and authentication will be based on an unorthodox use of WebAuthn. 
 > [!NOTE]
 > **Why Valkey**: Valkey is the open source successor to Redis. Redis would also work well, but [its license terms](https://redis.io/legal/licenses/) are not a good fit for Passway.
 
-###### Data transfer component
+###### Data transfer
 
 - Uses [tus-node-server](https://github.com/tus/tus-node-server) to receive content upload streams and pipe them to MinIO data storage
 - Authenticates requests by comparing `Authorization` header to what's available in the Authentication system's session store
 
-###### Data management component
+###### Data storage
 
-- User account information and metadata is stored in PostGres
+- User account information and content metadata is stored in PostGres
   - This PostGres DB also contains tables that associate user accounts to user content objects
-- User content is stored in [MinIO](https://min.io/)
-	- The data storage back end should be treated as an implementation detail. There should be a common interface that allows users to swap MinIO for another data store such as S3 or MongoDB
+- User content is stored in [MinIO](https://min.io/) by default
+	- The data storage back end should be treated as an implementation detail. There should be a common interface that allows users to swap MinIO for another data store such as S3 or [Backblaze B2](https://www.backblaze.com/cloud-storage)
 	- Stores both metadata on individual users (such as their username and public key) and their application data
 	- Scaling is done horizontally via [MinIO Server Pools](https://min.io/product/scalable-object-storage)
     - When quota is exceeded, write operations fail with a descriptive error message
@@ -151,12 +151,6 @@ Registration and authentication will be based on an unorthodox use of WebAuthn. 
 > [!NOTE]
 > **Why MinIO**: The user content that Passway stores will be encrypted before it reaches the server. This reduces the server to being little more than a dumb data store for which [object storage](https://cloud.google.com/learn/what-is-object-storage) seems like a good fit. MinIO also supports [streamed uploads](https://min.io/docs/minio/linux/developers/javascript/API.html#putObject), which is necessary for managing memory usage. MinIO is also S3-compatible, so it should also work nicely with [tus's S3/Node adapter](https://github.com/tus/tus-node-server/tree/main/packages/s3-store).
 
-### Authentication UI
-
-- Initial state: A form is presented for the user to sign up or log in  
-    ![Login/registration mockup](https://github.com/passway-project/passway/assets/366330/d8c52d6b-16aa-4f1b-8993-36aed4b8099d)
-
-
 ### Registration UI
 
 The registration experience depends on the user agent. Passway defers this concern to [`navigator.credentials.create`](https://developer.mozilla.org/en-US/docs/Web/API/CredentialsContainer/create).
@@ -165,11 +159,9 @@ For example, here's the registration flow on Firefox with Bitwarden (a password 
 
 ![WebAuthn registration UI](https://github.com/passway-project/passway/assets/366330/b90adbae-a339-43a0-ac01-5dfc4cc64904)
 
-
 Here's the registration flow for Chromium (with no third-party password manager integration):
 
 ![WebAuthn registration with Chromium](https://github.com/passway-project/passway/assets/366330/cfbcbd39-d5ae-409b-9a4a-0458879f7159)
-
 
 ### Client-server interaction data contract
 
@@ -178,29 +170,23 @@ Here's the registration flow for Chromium (with no third-party password manager 
 Route:
 
 ```
-POST /v1/user
+PUT /api//v1/user
 ```
 
 Headers:
 
 ```
-X-Passway-User-Id: "<user ID>"
+x-passway-id: "<user ID>"
 ```
 
 Payload:
 
 ```js
 {
-	"publicKey": "<unencrypted public key>",
-	"privateKey": "<encrypted private key>",
-}
-```
-
-Response:
-
-```js
-{
-	"challenge": "<encrypted challenge string>"
+	"iv": "<encryption key initialization vector>",
+	"salt": "<encryption key salt>",
+	"keys": "<wrapped encryption keys>",
+	"publicKey": "<public signature key>",
 }
 ```
 
@@ -209,22 +195,23 @@ Response:
 Route:
 
 ```
-GET /v1/user
+GET /api/v1/user
 ```
 
 Headers:
 
 ```
-X-Passway-User-Id: "<user ID>"
+x-passway-id: "<user ID>"
 ```
 
 Response:
 
 ```js
 {
-	"challenge": "<encrypted challenge string>",
-	"publicKey": "<unencrypted public key>",
-	"privateKey": "<encrypted private key>",
+
+	"iv": "<encryption key initialization vector>",
+	"salt": "<encryption key salt>",
+	"keys": "<wrapped encryption keys>",
 }
 ```
 
@@ -233,43 +220,33 @@ Response:
 Route:
 
 ```
-POST /v1/authenticate
+GET /api/v1/session
 ```
 
 Headers:
 
 ```
-X-Passway-User-Id: "<user ID>"
-```
+x-passway-id: "<user ID>"
+x-passway-signature: "<signed version of shared string>"
 
-Payload:
-
-```js
-{
-	"challenge": "<unencrypted challenge string>",
-}
 ```
 
 Response:
 
-```js
-{
-	"token": "<session token>"
-}
-```
+A session cookie called `passwaySessionId`.
 
 #### Content retrieval
 
 Route:
 
 ```
-GET /v1/content/:contentKey
+GET /api/v1/content/:contentKey
 ```
 
 Headers:
 
 ```
-Authorization: "<session token>"
+passwaySessionId: "<session token>"
 X-Passway-User-Id: "<user ID>"
 ```
 
@@ -282,14 +259,14 @@ This is done via [tus-js-client](https://github.com/tus/tus-js-client).
 Route:
 
 ```
-POST /v1/content/:contentKey
+POST /api/v1/content/:contentKey
 ```
 
 Headers:
 
 ```
-Authorization: "<session token>"
-X-Passway-User-Id: "<user ID>"
+passwaySessionId: "<session token>"
+x-passway-id: "<user ID>"
 ```
 
 The request payload is the encrypted content as binary data. **The specific details and behavior of this API may change as a result of tus implementation details and requirements.**
@@ -299,14 +276,14 @@ The request payload is the encrypted content as binary data. **The specific deta
 Route:
 
 ```
-GET /v1/user
+GET /api/v1/user
 ```
 
 Headers:
 
 ```
-Authorization: "<session token>"
-X-Passway-User-Id: "<user ID>"
+passwaySessionId: "<session token>"
+x-passway-id: "<user ID>"
 ```
 
 `200` response if user exists:
